@@ -1,0 +1,6 @@
+place_id,place_name,category,latitude,longitude,price,rating,review_count
+1,Lapangan Merdeka Medan,Wisata,3.5914,98.6775,0,4.6,12500
+2,Merdeka Walk,Kuliner,3.5919,98.6768,50000,4.5,8400
+3,Ucok Durian Iskandar Muda,Kuliner,3.5812,98.6621,75000,4.6,9200
+4,Taman Ahmad Yani,Wisata,3.5778,98.6772,0,4.5,6100
+5,Es Krim Pokat Kocok Sumber,Kuliner,3.5648,98.6512,18000,4.7,1500
