@@ -5,8 +5,7 @@ export default function DestinationsPage({
   loading = false,
   error = "",
   onNavigate,
-  onSelectAsOrigin,
-  onSelectAsDestination
+  onSelectAsOrigin
 }) {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("Semua");
@@ -50,7 +49,7 @@ export default function DestinationsPage({
               onClick={() => onNavigate("/")}
               className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
             >
-              ← Peta & Rute (/)
+              ← Peta & Rekomendasi (/)
             </button>
             <button
               type="button"
@@ -114,7 +113,7 @@ export default function DestinationsPage({
                   <th className="px-4 py-3">Harga (Rp)</th>
                   <th className="px-4 py-3">Rating</th>
                   <th className="px-4 py-3">Ulasan</th>
-                  <th className="px-4 py-3">Aksi Rute</th>
+                  <th className="px-4 py-3">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -147,28 +146,16 @@ export default function DestinationsPage({
                       {Number(item.review_count || 0).toLocaleString("id-ID")}
                     </td>
                     <td className="px-4 py-3">
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onSelectAsOrigin(String(item.place_id));
-                            onNavigate("/");
-                          }}
-                          className="rounded border border-blue-200 bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100"
-                        >
-                          Set Awal
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onSelectAsDestination(String(item.place_id));
-                            onNavigate("/");
-                          }}
-                          className="rounded border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
-                        >
-                          Set Tujuan
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectAsOrigin(String(item.place_id));
+                          onNavigate("/");
+                        }}
+                        className="rounded border border-blue-200 bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100"
+                      >
+                        Set Awal
+                      </button>
                     </td>
                   </tr>
                 ))}

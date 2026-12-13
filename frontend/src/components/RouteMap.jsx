@@ -1,9 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Map,
   NavigationControl,
   Marker,
   Popup,
+  LngLatBounds,
   setWorkerUrl
 } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
@@ -22,6 +23,13 @@ const OSM_STYLE = {
     }
   },
   layers: [{ id: "osm", type: "raster", source: "osm" }]
+};
+
+const ORIGIN_COLOR = "#1a73e8";
+const STOP_COLOR = "#16a34a";
+const EMPTY_LINE = {
+  type: "Feature",
+  geometry: { type: "LineString", coordinates: [] }
 };
 
 function createPin(label, color) {
@@ -44,42 +52,52 @@ function createPin(label, color) {
   `;
   return el;
 }
+
+// Isi popup dibangun dengan textContent agar nama tempat tidak dieksekusi sebagai HTML.
+function buildPopup(title, lines) {
+  const wrap = document.createElement("div");
+  wrap.style.cssText = "font-size:13px;min-width:140px";
+
+  const strong = document.createElement("strong");
+  strong.textContent = title;
+  wrap.appendChild(strong);
+
+  lines.filter(Boolean).forEach((line) => {
+    const row = document.createElement("div");
+    row.style.cssText = "font-size:11px;color:#555;margin-top:2px";
+    row.textContent = line;
+    wrap.appendChild(row);
+  });
+
+  return wrap;
+}
+
+function lngLatOf(place) {
+  return [Number(place.longitude), Number(place.latitude)];
+}
+
 function ensureRouteLayer(map) {
   if (!map.getSource("route-source")) {
-    map.addSource("route-source", {
-      type: "geojson",
-      data: {
-        type: "Feature",
-        geometry: { type: "LineString", coordinates: [] }
-      }
-    });
+    map.addSource("route-source", { type: "geojson", data: EMPTY_LINE });
   }
   if (!map.getLayer("route-layer")) {
     map.addLayer({
       id: "route-layer",
       type: "line",
       source: "route-source",
-      layout: {
-        "line-join": "round",
-        "line-cap": "round"
-      },
-      paint: {
-        "line-color": "#1a73e8",
-        "line-width": 5
-      }
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: { "line-color": ORIGIN_COLOR, "line-width": 5 }
     });
   }
 }
 
-export default function RouteMap({
-  originPlace,
-  destinationPlace,
-  routeGeojson
-}) {
+export default function RouteMap({ originPlace, stops, routeGeojson }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const markersRef = useRef([]);
+  const [mapReady, setMapReady] = useState(false);
 
+  // Inisialisasi peta sekali.
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
@@ -91,115 +109,99 @@ export default function RouteMap({
     });
 
     map.addControl(new NavigationControl(), "bottom-right");
-
     map.on("load", () => {
-      if (!map.getSource("route-source")) {
-        map.addSource("route-source", {
-          type: "geojson",
-          data: {
-            type: "Feature",
-            geometry: { type: "LineString", coordinates: [] }
-          }
-        });
-      }
-      if (!map.getLayer("route-layer")) {
-        map.addLayer({
-          id: "route-layer",
-          type: "line",
-          source: "route-source",
-          layout: {
-            "line-join": "round",
-            "line-cap": "round"
-          },
-          paint: {
-            "line-color": "#1a73e8",
-            "line-width": 5
-          }
-        });
-      }
+      ensureRouteLayer(map);
+      setMapReady(true);
     });
 
     mapRef.current = map;
 
     return () => {
-      markersRef.current.forEach((m) => m.remove());
+      markersRef.current.forEach((marker) => marker.remove());
       markersRef.current = [];
       map.remove();
       mapRef.current = null;
     };
   }, []);
 
+  // Perbarui garis rute.
   useEffect(() => {
     const map = mapRef.current;
-    if (!map) return;
+    if (!mapReady || !map) return;
+    const source = map.getSource("route-source");
+    if (source) source.setData(routeGeojson);
+  }, [mapReady, routeGeojson]);
 
-    markersRef.current.forEach((m) => m.remove());
+  // Perbarui marker dan kamera.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map) return;
+
+    markersRef.current.forEach((marker) => marker.remove());
     markersRef.current = [];
 
+    const points = [];
+
     if (originPlace) {
-      const mOrigin = new Marker({ element: createPin("A", "#1a73e8") })
-        .setLngLat([
-          Number(originPlace.longitude),
-          Number(originPlace.latitude)
-        ])
+      const lngLat = lngLatOf(originPlace);
+      const marker = new Marker({ element: createPin("A", ORIGIN_COLOR) })
+        .setLngLat(lngLat)
         .setPopup(
-          new Popup({ offset: 16 }).setHTML(
-            `<strong>Lokasi Awal</strong><br/>${originPlace.place_name}<br/><span style="font-size:11px;color:#555">${originPlace.category}</span>`
+          new Popup({ offset: 16 }).setDOMContent(
+            buildPopup("Titik Awal", [
+              originPlace.place_name,
+              originPlace.category
+            ])
           )
         )
         .addTo(map);
-      markersRef.current.push(mOrigin);
+      markersRef.current.push(marker);
+      points.push(lngLat);
     }
 
-    if (destinationPlace) {
-      const mDest = new Marker({ element: createPin("B", "#dc2626") })
-        .setLngLat([
-          Number(destinationPlace.longitude),
-          Number(destinationPlace.latitude)
-        ])
+    stops.forEach((stop, index) => {
+      const lngLat = lngLatOf(stop);
+      const order = stop.visit_order ?? index + 1;
+      const marker = new Marker({
+        element: createPin(String(order), STOP_COLOR)
+      })
+        .setLngLat(lngLat)
         .setPopup(
-          new Popup({ offset: 16 }).setHTML(
-            `<strong>Lokasi Tujuan</strong><br/>${destinationPlace.place_name}<br/><span style="font-size:11px;color:#555">${destinationPlace.category} • Rp ${Number(destinationPlace.price || 0).toLocaleString("id-ID")}</span>`
+          new Popup({ offset: 16 }).setDOMContent(
+            buildPopup(stop.place_name, [
+              `Kunjungan ke-${order} • ${stop.category}`,
+              stop.arrival_time ? `Tiba ${stop.arrival_time}` : "",
+              `Skor ${Number(stop.fuzzy_score ?? 0).toFixed(2)} • ${stop.recommendation_label ?? ""}`
+            ])
           )
         )
         .addTo(map);
-      markersRef.current.push(mDest);
+      markersRef.current.push(marker);
+      points.push(lngLat);
+    });
+
+    if (points.length === 0) return;
+
+    if (points.length === 1) {
+      map.easeTo({ center: points[0], zoom: 14, duration: 600 });
+      return;
     }
 
-    if (originPlace && destinationPlace) {
-      const midLng =
-        (Number(originPlace.longitude) + Number(destinationPlace.longitude)) /
-        2;
-      const midLat =
-        (Number(originPlace.latitude) + Number(destinationPlace.latitude)) / 2;
-      map.easeTo({ center: [midLng, midLat], zoom: 13 });
-    } else if (originPlace) {
-      map.easeTo({
-        center: [Number(originPlace.longitude), Number(originPlace.latitude)],
-        zoom: 13
-      });
-    }
+    const bounds = new LngLatBounds(points[0], points[0]);
+    points.forEach((point) => bounds.extend(point));
 
-    const applyGeojson = () => {
-      try {
-        ensureRouteLayer(map);
-        const src = map.getSource("route-source");
-        if (src && routeGeojson) {
-          src.setData(routeGeojson);
-        }
-      } catch {
-        map.once("load", applyGeojson);
-      }
-    };
-
-    applyGeojson();
-
-    if (map.isStyleLoaded()) {
-      applyGeojson();
-    } else {
-      map.once("load", applyGeojson);
-    }
-  }, [originPlace, destinationPlace, routeGeojson]);
+    const wide = window.innerWidth >= 768;
+    map.fitBounds(bounds, {
+      padding: {
+        top: 60,
+        bottom: 60,
+        left: wide ? 480 : 40,
+        right: 60
+      },
+      maxZoom: 15,
+      duration: 800
+    });
+  }, [mapReady, originPlace, stops]);
 
   return <div ref={containerRef} className="h-full w-full" />;
 }
