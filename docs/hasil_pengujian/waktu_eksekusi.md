@@ -3,7 +3,7 @@
 **Endpoint:** POST /api/recommend
 **Body:** `{}` (default: Lapangan Merdeka, budget 50.000, kategori Semua, top_n 5)
 **Jumlah kandidat:** 40
-**Penguji:** Yuven
+
 
 ## Data
 

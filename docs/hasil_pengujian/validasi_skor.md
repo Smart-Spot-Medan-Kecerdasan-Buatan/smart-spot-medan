@@ -1,6 +1,6 @@
 # Validasi Skor Fuzzy
 
-**Endpoint:** POST /api/recommend | **Penguji:** Yuven
+**Endpoint:** POST /api/recommend | 
 
 ## Hasil
 
