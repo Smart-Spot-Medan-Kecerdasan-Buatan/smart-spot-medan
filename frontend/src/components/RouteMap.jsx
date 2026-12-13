@@ -44,6 +44,32 @@ function createPin(label, color) {
   `;
   return el;
 }
+function ensureRouteLayer(map) {
+  if (!map.getSource("route-source")) {
+    map.addSource("route-source", {
+      type: "geojson",
+      data: {
+        type: "Feature",
+        geometry: { type: "LineString", coordinates: [] }
+      }
+    });
+  }
+  if (!map.getLayer("route-layer")) {
+    map.addLayer({
+      id: "route-layer",
+      type: "line",
+      source: "route-source",
+      layout: {
+        "line-join": "round",
+        "line-cap": "round"
+      },
+      paint: {
+        "line-color": "#1a73e8",
+        "line-width": 5
+      }
+    });
+  }
+}
 
 export default function RouteMap({
   originPlace,
@@ -155,11 +181,18 @@ export default function RouteMap({
     }
 
     const applyGeojson = () => {
-      const src = map.getSource("route-source");
-      if (src && routeGeojson) {
-        src.setData(routeGeojson);
+      try {
+        ensureRouteLayer(map);
+        const src = map.getSource("route-source");
+        if (src && routeGeojson) {
+          src.setData(routeGeojson);
+        }
+      } catch {
+        map.once("load", applyGeojson);
       }
     };
+
+    applyGeojson();
 
     if (map.isStyleLoaded()) {
       applyGeojson();
