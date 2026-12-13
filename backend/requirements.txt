@@ -1,6 +1,7 @@
 fastapi
 uvicorn
-numpy
 pandas
+numpy
 scikit-fuzzy
-scipy
+networkx
+packaging
