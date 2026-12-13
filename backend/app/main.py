@@ -22,16 +22,16 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 try:  # Dijalankan sebagai bagian paket backend.app (uvicorn app.main:app)
     from .fuzzy_engine import evaluate_destination
     from .haversine import DEFAULT_ORIGIN, calculate_haversine
-    from .route_optimizer import optimize_route
+    from .route_optimizer import is_open_at, optimize_route, parse_time_to_minutes
 except ImportError:  # Dijalankan langsung dari dalam folder app/
-    from app.fuzzy_engine import evaluate_destination
+    from fuzzy_engine import evaluate_destination
     from haversine import DEFAULT_ORIGIN, calculate_haversine
-    from route_optimizer import optimize_route
+    from route_optimizer import is_open_at, optimize_route, parse_time_to_minutes
 
 
 app = FastAPI(
@@ -94,6 +94,27 @@ class RecommendRequest(BaseModel):
         le=10,
         description="Jumlah destinasi dalam rute kunjungan (1-10).",
     )
+    start_time: str | None = Field(
+        default=None,
+        description='Jam mulai berangkat format "HH:MM", mis. "09:00" '
+        'atau "21:30"; None = jam buka tidak disaring.',
+    )
+    available_minutes: int | None = Field(
+        default=None,
+        ge=1,
+        le=1440,
+        description="Total waktu tersedia dalam menit (tempuh + "
+        "kunjungan); None = tanpa batas waktu.",
+    )
+
+    @field_validator("start_time")
+    @classmethod
+    def validate_start_time(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if parse_time_to_minutes(value) is None:
+            raise ValueError('start_time harus berformat "HH:MM" (00:00-23:59).')
+        return value.strip()
 
 
 # ----------------------------------------------------------------------
@@ -102,7 +123,9 @@ class RecommendRequest(BaseModel):
 # memori; cache diperbarui otomatis jika file CSV berubah (mtime
 # berbeda), jadi tim data bisa mengganti dataset tanpa restart server.
 # ----------------------------------------------------------------------
-CSV_PATH = (Path(__file__).resolve().parent / "../data/destinasi_medan.csv").resolve()
+CSV_PATH = (
+    Path(__file__).resolve().parent / "../data/destinasi_medan.csv"
+).resolve()
 
 _dataset_cache: dict = {"mtime": None, "destinations": []}
 
@@ -124,6 +147,13 @@ def _parse_row(row: dict) -> dict | None:
             "price": float(row["price"]),
             "rating": float(row["rating"]),
             "review_count": int(float(row.get("review_count") or 0)),
+            "open_time": str(row.get("open_time") or "").strip() or None,
+            "close_time": str(row.get("close_time") or "").strip() or None,
+            "visit_duration": (
+                int(float(row["visit_duration"]))
+                if row.get("visit_duration") not in (None, "")
+                else None
+            ),
         }
     except (KeyError, TypeError, ValueError):
         return None
@@ -184,25 +214,32 @@ def recommend(request: RecommendRequest) -> dict:
     """
     Endpoint utama rekomendasi.
 
-    Alur: saring kandidat (kategori + bujet) -> hitung jarak
-    Haversine dari titik awal -> nilai skor fuzzy tiap kandidat ->
-    urutkan peringkat -> susun rute Nearest Neighbor untuk top_n
-    terbaik. Waktu eksekusi seluruh proses diukur dengan
+    Alur: saring kandidat (kategori + bujet per tempat + jam buka
+    pada start_time) -> hitung jarak Haversine dari titik awal ->
+    nilai skor fuzzy tiap kandidat -> urutkan peringkat -> susun rute
+    Nearest Neighbor untuk top_n terbaik dengan simulasi kendala
+    available_minutes dan max_budget total. Waktu eksekusi diukur dengan
     time.perf_counter() dan disertakan sebagai execution_time_ms
     (bukti efisiensi komputasi untuk pengujian).
     """
     start = time.perf_counter()
     origin = (request.origin_lat, request.origin_lon)
 
-    # 1. Saring kandidat berdasarkan kategori dan bujet (jika diisi).
+    # 1. Saring kandidat: kategori, bujet per tempat, dan jam buka
+    #    pada start_time (termasuk tutup lewat tengah malam).
     category = (request.category or "").strip()
     filter_category = category.lower() not in ("", "semua")
+    start_minutes = parse_time_to_minutes(request.start_time)
 
     candidates = []
     for dest in load_destinations():
         if filter_category and dest["category"].lower() != category.lower():
             continue
         if request.max_budget is not None and dest["price"] > request.max_budget:
+            continue
+        if start_minutes is not None and not is_open_at(
+            dest.get("open_time"), dest.get("close_time"), start_minutes
+        ):
             continue
         candidates.append(dest)
 
@@ -225,10 +262,15 @@ def recommend(request: RecommendRequest) -> dict:
             }
         )
 
-    # 3. Peringkat semua kandidat dari skor fuzzy tertinggi;
-    #    seri dipecahkan oleh jarak terdekat dari titik awal.
+    # 3. Peringkat semua kandidat dari skor fuzzy tertinggi; seri
+    #    dipecahkan review_count tertinggi (spesifikasi Tora), lalu
+    #    jarak terdekat dari titik awal.
     recommendations.sort(
-        key=lambda item: (-item["fuzzy_score"], item["distance_from_origin_km"])
+        key=lambda item: (
+            -item["fuzzy_score"],
+            -int(item.get("review_count") or 0),
+            item["distance_from_origin_km"],
+        )
     )
     for rank, item in enumerate(recommendations, start=1):
         item["rank"] = rank
@@ -236,7 +278,14 @@ def recommend(request: RecommendRequest) -> dict:
     # 4. Rute kunjungan optimal untuk top_n terbaik. optimize_route
     #    sendiri yang mengeluarkan destinasi <= 0,05 km dari titik
     #    awal, jadi titik awal tidak ikut menjadi tujuan rute.
-    optimized_route = optimize_route(origin, recommendations, top_n=request.top_n)
+    optimized_route = optimize_route(
+        origin,
+        recommendations,
+        top_n=request.top_n,
+        available_minutes=request.available_minutes,
+        max_budget=request.max_budget,
+        start_time=request.start_time,
+    )
 
     execution_time_ms = round((time.perf_counter() - start) * 1000, 2)
 
@@ -244,6 +293,13 @@ def recommend(request: RecommendRequest) -> dict:
         "origin": {"latitude": origin[0], "longitude": origin[1]},
         "execution_time_ms": execution_time_ms,
         "total_candidates": len(recommendations),
+        "applied_filters": {
+            "category": category if filter_category else None,
+            "max_budget": request.max_budget,
+            "start_time": request.start_time,
+            "available_minutes": request.available_minutes,
+            "top_n": request.top_n,
+        },
         "recommendations": recommendations,
         "optimized_route": optimized_route,
     }
