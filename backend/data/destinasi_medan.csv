@@ -1,6 +1,41 @@
-place_id,place_name,category,latitude,longitude,price,rating,review_count
-1,Lapangan Merdeka Medan,Wisata,3.5914,98.6775,0,4.6,12500
-2,Merdeka Walk,Kuliner,3.5919,98.6768,50000,4.5,8400
-3,Ucok Durian Iskandar Muda,Kuliner,3.5812,98.6621,75000,4.6,9200
-4,Taman Ahmad Yani,Wisata,3.5778,98.6772,0,4.5,6100
-5,Es Krim Pokat Kocok Sumber,Kuliner,3.5648,98.6512,18000,4.7,1500
+place_id,place_name,category,latitude,longitude,price,rating,review_count,open_time,close_time,visit_duration
+1,Lapangan Merdeka Medan,Wisata,3.591400,98.677500,0,4.6,12500,00:00,23:59,45
+2,Merdeka Walk,Kuliner,3.591900,98.676800,50000,4.5,8400,11:00,23:30,60
+3,Ucok Durian Iskandar Muda,Kuliner,3.581200,98.662100,75000,4.6,9200,12:00,00:00,45
+4,Taman Ahmad Yani,Wisata,3.577800,98.677200,0,4.5,6100,06:00,21:00,45
+5,Es Krim Pokat Kocok Sumber,Kuliner,3.564800,98.651200,18000,4.7,1500,10:00,18:00,30
+6,Istana Maimun,Wisata,3.575200,98.683800,10000,4.6,18400,08:00,17:00,60
+7,Masjid Raya Al-Mashun,Wisata,3.575100,98.686600,0,4.8,21000,04:30,22:00,45
+8,Tjong A Fie Mansion,Wisata,3.585500,98.680300,35000,4.6,6800,09:00,17:00,60
+9,Tip Top Restaurant,Kuliner,3.586100,98.678400,85000,4.5,5400,08:00,22:00,60
+10,Soto Sinar Pagi Sei Deli,Kuliner,3.596800,98.671200,35000,4.6,7900,07:00,15:30,45
+11,Rahmat International Wildlife Museum,Wisata,3.578600,98.667700,75000,4.7,4900,09:00,17:00,90
+12,Kuil Shri Mariamman,Wisata,3.582900,98.670800,0,4.6,3800,06:00,20:00,30
+13,Vihara Gunung Timur,Wisata,3.577100,98.673100,0,4.7,3100,06:00,18:00,30
+14,Bihun Bebek Asie Kumango,Kuliner,3.588200,98.681500,65000,4.5,4200,06:30,11:30,45
+15,Sate Memeng,Kuliner,3.585800,98.674900,40000,4.5,5100,17:00,23:30,45
+16,Mie Ayam Jamur Haji Mahmud,Kuliner,3.581900,98.663800,30000,4.5,6300,07:00,22:00,45
+17,Lontong Kak Lin,Kuliner,3.585200,98.672500,22000,4.5,4700,07:00,17:00,40
+18,Taman Sri Deli,Wisata,3.574400,98.685200,0,4.4,5200,06:00,22:00,40
+19,Gedung London Sumatra,Wisata,3.588900,98.678800,0,4.6,3400,00:00,23:59,20
+20,Kesawan Square,Kuliner,3.587200,98.679100,30000,4.4,4100,17:00,23:00,60
+21,Bika Ambon Zulaikha Mojopahit,Kuliner,3.579800,98.667200,55000,4.5,3900,07:00,21:00,25
+22,Bolu Meranti Kruing,Kuliner,3.593100,98.670200,70000,4.6,6500,07:00,21:00,25
+23,Kari Bihun Tabona,Kuliner,3.584300,98.683600,45000,4.5,3600,06:30,16:30,45
+24,Rumah Makan Sipirok,Kuliner,3.573900,98.664500,45000,4.5,4800,10:00,16:00,50
+25,Upside Down World Medan,Wisata,3.587900,98.665400,80000,4.3,2900,10:00,20:00,60
+26,Maha Vihara Maitreya Cemara Asri,Wisata,3.635200,98.704800,0,4.8,9500,07:00,19:00,60
+27,Danau Siombak Marelan,Wisata,3.722400,98.660200,15000,4.1,2400,08:00,18:00,90
+28,Taman Buaya Asam Kumbang,Wisata,3.568100,98.618400,15000,4.1,3200,09:00,18:00,60
+29,Graha Maria Annai Velangkanni,Wisata,3.548200,98.608900,0,4.8,7600,06:00,20:00,60
+30,Avros Park Medan,Wisata,3.553800,98.686900,10000,4.3,2100,08:00,18:00,90
+31,Pos Bloc Medan,Wisata,3.592400,98.678200,25000,4.6,3700,10:00,22:00,60
+32,Pajak USU Pajus,Kuliner,3.562100,98.656500,15000,4.4,5800,09:00,21:00,45
+33,Mie Sop Kampung Bambu,Kuliner,3.571200,98.661800,20000,4.5,2700,11:00,21:00,40
+34,Lemang Panas Gatot Subroto,Kuliner,3.589500,98.654200,25000,4.4,1900,08:00,22:00,20
+35,Wajir Seafood,Kuliner,3.581500,98.682400,95000,4.6,8800,16:00,23:00,75
+36,Nelayan Dim Sum Sun Plaza,Kuliner,3.583500,98.671600,80000,4.6,5300,10:00,22:00,60
+37,Kampung Ladang Outbound,Wisata,3.504200,98.625800,35000,4.4,3300,08:00,17:00,120
+38,Merci Barn Medan Johor,Wisata,3.524500,98.678900,20000,4.3,4100,09:00,18:00,60
+39,Taman Cadika Pramuka,Wisata,3.539800,98.665200,0,4.4,4900,06:00,18:30,60
+40,Restoran Garuda Pattimura,Kuliner,3.575800,98.666100,65000,4.5,6200,07:00,22:00,50
