@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import RouteMap from "./components/RouteMap";
 import RecommendPanel from "./components/RecommendPanel";
 import DestinationsPage from "./pages/DestinationsPage";
+import HeroLanding from "./components/HeroLanding";
+import Footer from "./components/Footer";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 const OSRM_BASE_URL = "https://router.project-osrm.org/route/v1/driving";
@@ -9,7 +11,7 @@ const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const EMPTY_STOPS = [];
 const EMPTY_LINE = {
   type: "Feature",
-  geometry: { type: "LineString", coordinates: [] }
+  geometry: { type: "LineString", coordinates: [] },
 };
 
 const INITIAL_FORM = {
@@ -18,7 +20,7 @@ const INITIAL_FORM = {
   maxBudget: "",
   topN: 5,
   startTime: "",
-  availableMinutes: ""
+  availableMinutes: "",
 };
 
 function normalizePath(pathname) {
@@ -62,8 +64,7 @@ function buildRequestBody(originPlace, form) {
     max_budget: form.maxBudget === "" ? null : Number(form.maxBudget),
     top_n: Number(form.topN),
     start_time: form.startTime || null,
-    available_minutes:
-      form.availableMinutes === "" ? null : Number(form.availableMinutes)
+    available_minutes: form.availableMinutes === "" ? null : Number(form.availableMinutes),
   };
 }
 
@@ -72,9 +73,7 @@ async function fetchRouteGeometry(points) {
   if (points.length < 2) return points;
   const coords = points.map(([lon, lat]) => `${lon},${lat}`).join(";");
   try {
-    const res = await fetch(
-      `${OSRM_BASE_URL}/${coords}?overview=full&geometries=geojson`
-    );
+    const res = await fetch(`${OSRM_BASE_URL}/${coords}?overview=full&geometries=geojson`);
     if (res.ok) {
       const json = await res.json();
       const geom = json?.routes?.[0]?.geometry;
@@ -94,9 +93,7 @@ async function fetchRouteGeometry(points) {
 }
 
 export default function App() {
-  const [path, setPath] = useState(() =>
-    normalizePath(window.location.pathname)
-  );
+  const [path, setPath] = useState(() => normalizePath(window.location.pathname));
 
   const [destinations, setDestinations] = useState([]);
   const [loadingList, setLoadingList] = useState(true);
@@ -134,13 +131,8 @@ export default function App() {
         const list = Array.isArray(data.destinations) ? data.destinations : [];
         setDestinations(list);
         if (list.length > 0) {
-          const defaultOrigin =
-            list.find((d) => /merdeka/i.test(d.place_name)) ?? list[0];
-          setForm((prev) =>
-            prev.originId
-              ? prev
-              : { ...prev, originId: String(defaultOrigin.place_id) }
-          );
+          const defaultOrigin = list.find((d) => /merdeka/i.test(d.place_name)) ?? list[0];
+          setForm((prev) => (prev.originId ? prev : { ...prev, originId: String(defaultOrigin.place_id) }));
         }
       })
       .catch((err) => {
@@ -171,9 +163,8 @@ export default function App() {
   }, [destinations]);
 
   const selectedOrigin = useMemo(
-    () =>
-      destinations.find((d) => String(d.place_id) === form.originId) ?? null,
-    [destinations, form.originId]
+    () => destinations.find((d) => String(d.place_id) === form.originId) ?? null,
+    [destinations, form.originId],
   );
 
   // Peta mengikuti hasil terakhir; sebelum ada hasil, tampilkan pilihan awal.
@@ -210,7 +201,7 @@ export default function App() {
       const res = await fetch(`${API_URL}/api/recommend`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(buildRequestBody(selectedOrigin, form))
+        body: JSON.stringify(buildRequestBody(selectedOrigin, form)),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -220,7 +211,7 @@ export default function App() {
       const stops = data.optimized_route?.route ?? [];
       const points = [
         [Number(selectedOrigin.longitude), Number(selectedOrigin.latitude)],
-        ...stops.map((stop) => [Number(stop.longitude), Number(stop.latitude)])
+        ...stops.map((stop) => [Number(stop.longitude), Number(stop.latitude)]),
       ];
       const coordinates = await fetchRouteGeometry(points);
 
@@ -228,7 +219,7 @@ export default function App() {
       setResult({ data, originPlace: selectedOrigin });
       setRouteGeojson({
         type: "Feature",
-        geometry: { type: "LineString", coordinates }
+        geometry: { type: "LineString", coordinates },
       });
     } catch (err) {
       if (requestId !== requestIdRef.current) return;
@@ -255,27 +246,27 @@ export default function App() {
   }
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-slate-100 font-sans">
-      <RouteMap
-        originPlace={mapOrigin}
-        stops={mapStops}
-        routeGeojson={routeGeojson}
-      />
-      <RecommendPanel
-        destinations={destinations}
-        categories={categories}
-        loadingList={loadingList}
-        listError={listError}
-        form={form}
-        formError={formError}
-        onFormChange={handleFormChange}
-        onSubmit={handleSubmit}
-        loading={loadingRecommend}
-        error={recommendError}
-        originPlace={result ? result.originPlace : null}
-        result={result ? result.data : null}
-        onNavigate={navigate}
-      />
+    <div className="w-full bg-slate-100 font-sans">
+      <HeroLanding onNavigate={navigate} />
+      <section id="interactive-map" className="relative h-screen w-full overflow-hidden">
+        <RouteMap originPlace={mapOrigin} stops={mapStops} routeGeojson={routeGeojson} />
+        <RecommendPanel
+          destinations={destinations}
+          categories={categories}
+          loadingList={loadingList}
+          listError={listError}
+          form={form}
+          formError={formError}
+          onFormChange={handleFormChange}
+          onSubmit={handleSubmit}
+          loading={loadingRecommend}
+          error={recommendError}
+          originPlace={result ? result.originPlace : null}
+          result={result ? result.data : null}
+          onNavigate={navigate}
+        />
+      </section>
+      <Footer />
     </div>
   );
 }
