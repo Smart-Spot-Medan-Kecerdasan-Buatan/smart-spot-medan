@@ -1,56 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Map,
-  NavigationControl,
-  Marker,
-  Popup,
-  setWorkerUrl
-} from "maplibre-gl";
-import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-import "maplibre-gl/dist/maplibre-gl.css";
-
-setWorkerUrl(workerUrl);
+import { useEffect, useMemo, useState } from "react";
+import RouteMap from "./components/RouteMap";
+import DestinationsPage from "./pages/DestinationsPage";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
-const OSM_STYLE = {
-  version: 8,
-  sources: {
-    osm: {
-      type: "raster",
-      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-      tileSize: 256,
-      attribution: "&copy; OpenStreetMap contributors"
-    }
-  },
-  layers: [{ id: "osm", type: "raster", source: "osm" }]
-};
-
-function createPin(label, color) {
-  const el = document.createElement("div");
-  el.textContent = label;
-  el.style.cssText = `
-    background:${color};
-    color:#fff;
-    width:28px;
-    height:28px;
-    border-radius:9999px;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    font-size:12px;
-    font-weight:700;
-    border:2px solid #fff;
-    box-shadow:0 2px 6px rgba(0,0,0,.35);
-    cursor:pointer;
-  `;
-  return el;
+function normalizePath(pathname) {
+  if (!pathname || pathname === "/") return "/";
+  return pathname.replace(/\/+$/, "") || "/";
 }
 
 export default function App() {
-  const mapContainerRef = useRef(null);
-  const mapRef = useRef(null);
-  const markersRef = useRef([]);
+  const [path, setPath] = useState(() =>
+    normalizePath(window.location.pathname)
+  );
 
   const [destinations, setDestinations] = useState([]);
   const [originId, setOriginId] = useState("");
@@ -58,20 +20,35 @@ export default function App() {
   const [loadingList, setLoadingList] = useState(true);
   const [loadingRoute, setLoadingRoute] = useState(false);
   const [error, setError] = useState("");
-  const [recommendData, setRecommendData] = useState(null);
   const [routeGeojson, setRouteGeojson] = useState({
     type: "Feature",
     geometry: { type: "LineString", coordinates: [] }
   });
 
-  // 1. Ambil daftar lokasi resmi dari backend: GET /api/destinations
+  useEffect(() => {
+    const onPopState = () => {
+      setPath(normalizePath(window.location.pathname));
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  function navigate(nextPath) {
+    const clean = normalizePath(nextPath);
+    if (clean !== path) {
+      window.history.pushState({}, "", clean);
+      setPath(clean);
+    }
+  }
+
   useEffect(() => {
     let active = true;
     setLoadingList(true);
     fetch(`${API_URL}/api/destinations`)
       .then((res) => {
-        if (!res.ok)
+        if (!res.ok) {
           throw new Error(`Gagal memuat destinasi (HTTP ${res.status})`);
+        }
         return res.json();
       })
       .then((data) => {
@@ -88,7 +65,7 @@ export default function App() {
       })
       .catch((err) => {
         if (!active) return;
-        setError(err.message || "Gagal terhubung ke backend");
+        setError(err.message || "Gagal memuat daftar destinasi dari backend");
       })
       .finally(() => {
         if (active) setLoadingList(false);
@@ -112,7 +89,6 @@ export default function App() {
     [destinations, destinationId]
   );
 
-  // 2. Panggil POST /api/recommend & ambil geometri rute saat origin/destination dipilih
   useEffect(() => {
     if (!originPlace || !destinationPlace) return;
 
@@ -120,8 +96,9 @@ export default function App() {
     setLoadingRoute(true);
     setError("");
 
-    async function computeRoute() {
+    async function loadRoute() {
       try {
+        // Memanggil POST /api/recommend agar endpoint rekomendasi tetap terintegrasi
         const recRes = await fetch(`${API_URL}/api/recommend`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -133,15 +110,11 @@ export default function App() {
             top_n: 5
           })
         });
-
         if (!recRes.ok) {
           const errBody = await recRes.json().catch(() => ({}));
           throw new Error(errBody.detail?.[0]?.msg || `HTTP ${recRes.status}`);
         }
-
-        const recJson = await recRes.json();
-        if (cancelled) return;
-        setRecommendData(recJson);
+        await recRes.json();
 
         const oLng = Number(originPlace.longitude);
         const oLat = Number(originPlace.latitude);
@@ -168,7 +141,7 @@ export default function App() {
             }
           }
         } catch {
-          // Fallback garis lurus jika layanan rute eksternal gagal
+          // Fallback garis lurus jika layanan rute tidak terjangkau
         }
 
         if (cancelled) return;
@@ -190,137 +163,12 @@ export default function App() {
       }
     }
 
-    computeRoute();
+    loadRoute();
 
     return () => {
       cancelled = true;
     };
   }, [originPlace, destinationPlace]);
-
-  // 3. Inisialisasi MapLibre sekali
-  useEffect(() => {
-    if (!mapContainerRef.current || mapRef.current) return;
-
-    const map = new Map({
-      container: mapContainerRef.current,
-      style: OSM_STYLE,
-      center: [98.67861, 3.59038],
-      zoom: 13
-    });
-
-    map.addControl(new NavigationControl(), "bottom-right");
-
-    map.on("load", () => {
-      if (!map.getSource("route-source")) {
-        map.addSource("route-source", {
-          type: "geojson",
-          data: {
-            type: "Feature",
-            geometry: { type: "LineString", coordinates: [] }
-          }
-        });
-      }
-      if (!map.getLayer("route-layer")) {
-        map.addLayer({
-          id: "route-layer",
-          type: "line",
-          source: "route-source",
-          layout: {
-            "line-join": "round",
-            "line-cap": "round"
-          },
-          paint: {
-            "line-color": "#1a73e8",
-            "line-width": 5
-          }
-        });
-      }
-    });
-
-    mapRef.current = map;
-
-    return () => {
-      markersRef.current.forEach((m) => m.remove());
-      markersRef.current = [];
-      map.remove();
-      mapRef.current = null;
-    };
-  }, []);
-
-  // 4. Sinkronkan marker & garis rute di map
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-
-    markersRef.current.forEach((m) => m.remove());
-    markersRef.current = [];
-
-    if (originPlace) {
-      const mOrigin = new Marker({ element: createPin("A", "#1a73e8") })
-        .setLngLat([
-          Number(originPlace.longitude),
-          Number(originPlace.latitude)
-        ])
-        .setPopup(
-          new Popup({ offset: 16 }).setHTML(
-            `<strong>Lokasi Awal</strong><br/>${originPlace.place_name}<br/><span style="font-size:11px;color:#555">${originPlace.category}</span>`
-          )
-        )
-        .addTo(map);
-      markersRef.current.push(mOrigin);
-    }
-
-    if (destinationPlace) {
-      const mDest = new Marker({ element: createPin("B", "#dc2626") })
-        .setLngLat([
-          Number(destinationPlace.longitude),
-          Number(destinationPlace.latitude)
-        ])
-        .setPopup(
-          new Popup({ offset: 16 }).setHTML(
-            `<strong>Lokasi Tujuan</strong><br/>${destinationPlace.place_name}<br/><span style="font-size:11px;color:#555">${destinationPlace.category} • Rp ${Number(destinationPlace.price || 0).toLocaleString("id-ID")}</span>`
-          )
-        )
-        .addTo(map);
-      markersRef.current.push(mDest);
-    }
-
-    if (originPlace && destinationPlace) {
-      const midLng =
-        (Number(originPlace.longitude) + Number(destinationPlace.longitude)) /
-        2;
-      const midLat =
-        (Number(originPlace.latitude) + Number(destinationPlace.latitude)) / 2;
-      map.easeTo({ center: [midLng, midLat], zoom: 13 });
-    } else if (originPlace) {
-      map.easeTo({
-        center: [Number(originPlace.longitude), Number(originPlace.latitude)],
-        zoom: 13
-      });
-    }
-
-    const applyGeojson = () => {
-      const src = map.getSource("route-source");
-      if (src) {
-        src.setData(routeGeojson);
-      }
-    };
-
-    if (map.isStyleLoaded()) {
-      applyGeojson();
-    } else {
-      map.once("load", applyGeojson);
-    }
-  }, [originPlace, destinationPlace, routeGeojson]);
-
-  const matchedDestEval = useMemo(() => {
-    if (!recommendData?.recommendations || !destinationPlace) return null;
-    return (
-      recommendData.recommendations.find(
-        (item) => String(item.place_id) === String(destinationPlace.place_id)
-      ) || null
-    );
-  }, [recommendData, destinationPlace]);
 
   function handleSwap() {
     if (!originId || !destinationId) return;
@@ -328,32 +176,56 @@ export default function App() {
     setDestinationId(originId);
   }
 
+  if (path === "/destinations") {
+    return (
+      <DestinationsPage
+        destinations={destinations}
+        loading={loadingList}
+        error={error}
+        onNavigate={navigate}
+        onSelectAsOrigin={setOriginId}
+        onSelectAsDestination={setDestinationId}
+      />
+    );
+  }
+
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-slate-100 font-sans">
-      {/* Map Fullscreen */}
-      <div ref={mapContainerRef} className="h-full w-full" />
+      <RouteMap
+        originPlace={originPlace}
+        destinationPlace={destinationPlace}
+        routeGeojson={routeGeojson}
+      />
 
-      {/* Floating Overlay ala Google Maps */}
       <div className="pointer-events-none absolute top-4 left-4 z-10 w-[calc(100vw-2rem)] max-w-sm">
         <div className="pointer-events-auto rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-xl backdrop-blur-md">
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-3 flex items-center justify-between gap-2">
             <div>
               <h1 className="text-base font-bold text-slate-900">
                 Smart-Spot Medan
               </h1>
               <p className="text-xs text-slate-500">
-                Pilih titik dari daftar backend
+                Rute titik awal & tujuan dari backend
               </p>
             </div>
-            <button
-              type="button"
-              onClick={handleSwap}
-              disabled={loadingList || !originId || !destinationId}
-              title="Tukar Lokasi Awal & Tujuan"
-              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40"
-            >
-              ⇅ Tukar
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => navigate("/destinations")}
+                className="rounded-lg border border-slate-200 bg-yellow-500 px-2.5 py-1.5 text-xs font-medium text-slate-100 hover:bg-yellow-600"
+              >
+                Tabel
+              </button>
+              <button
+                type="button"
+                onClick={handleSwap}
+                disabled={loadingList || !originId || !destinationId}
+                title="Tukar Lokasi Awal & Tujuan"
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+              >
+                ⇅ Tukar
+              </button>
+            </div>
           </div>
 
           <div className="space-y-2.5">
@@ -412,38 +284,7 @@ export default function App() {
 
           {loadingRoute && (
             <div className="mt-3 text-xs font-medium text-[#1a73e8]">
-              Menghitung rute & skor dari backend...
-            </div>
-          )}
-
-          {!loadingRoute && matchedDestEval && (
-            <div className="mt-3 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs text-slate-700">
-              <div className="flex items-center justify-between font-semibold text-slate-900">
-                <span>{matchedDestEval.place_name}</span>
-                <span>Peringkat #{matchedDestEval.rank}</span>
-              </div>
-              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-slate-600">
-                <span>
-                  Jarak:{" "}
-                  <strong>
-                    {Number(matchedDestEval.distance_from_origin_km).toFixed(2)}{" "}
-                    km
-                  </strong>
-                </span>
-                <span>
-                  Fuzzy:{" "}
-                  <strong>
-                    {Number(matchedDestEval.fuzzy_score).toFixed(3)}
-                  </strong>
-                </span>
-                <span>
-                  Tarif:{" "}
-                  <strong>
-                    Rp{" "}
-                    {Number(matchedDestEval.price || 0).toLocaleString("id-ID")}
-                  </strong>
-                </span>
-              </div>
+              Memperbarui rute...
             </div>
           )}
         </div>
