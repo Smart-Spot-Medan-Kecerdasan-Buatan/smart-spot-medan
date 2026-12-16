@@ -2,7 +2,7 @@ import "./HeroLanding.css";
 
 const PHOTO_URL = "/istana-maimun.jpg";
 
-const STOPS = ["Merdeka Walk", "Gedung London Sumatra", "Kuil Shri Mariamman", "Istana Maimun"];
+const STOPS = ["Merdeka Walk", "Gedung London Sumatra", "Kuil Shri Mariamman", "Taman Ahmad Yani", "Istana Maimun"];
 
 export default function HeroLanding({ onNavigate, targetId = "interactive-map" }) {
   const scrollToProgram = () => {
