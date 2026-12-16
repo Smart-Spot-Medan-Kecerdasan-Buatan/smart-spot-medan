@@ -22,7 +22,7 @@ Alur inferensi Mamdani:
 
 Catatan kejujuran desain: konsekuen aturan bersifat monoton terhadap
 kualitas input, tetapi skor hasil clipping/max tidak dijamin monoton
-di sekitar titik silang himpunan (lihat docs/audit_monotonisitas_fuzzy.md).
+di sekitar titik silang himpunan (lihat docs/audit_monotonisitas_opsi_a.md).
 """
 
 import math
