@@ -18,7 +18,7 @@
 | EC-12 | max_budget: "abc" | Ditolak | Ditolak | 422 | Pass |
 | EC-13 | top_n: 10 | Diterima | Rute 10 titik | 200 | Pass |
 | EC-14 | top_n: 11 sampai 20 | Ditolak atau dibatasi | Semua ditolak | 422 | Pass (batas = 10) |
-| EC-15 | top_n: 40 | Sesuai jumlah dataset | Ditolak | 422 | Perlu konfirmasi |
+| EC-15 | top_n: 40 | Sesuai jumlah dataset | Ditolak | 422 | Perlu konfirmasi (konsisten dengan batas 10 di EC-14; tutup jika spesifikasi menetapkan batas 10) |
 | EC-16 | top_n: 41 | Ditolak | Ditolak | 422 | Pass |
 | EC-17 | max_budget: 1 | Hanya tempat gratis | 10 kandidat | 200 | Pass |
 | EC-18 | category: "Kuliner" | Hanya kuliner | 20 kandidat | 200 | Pass |
@@ -26,7 +26,7 @@
 | EC-20 | origin_lat: -90 | Diterima (batas valid) | Diterima | 200 | Pass |
 | EC-21 | top_n: "abc" | Ditolak | Ditolak | 422 | Pass |
 | EC-22 | JSON rusak | Ditolak | Ditolak | 422 | Pass |
-| EC-23 | Jakarta, cek skor | Skor lebih rendah atau peringatan | Skor sama 52.01, label "Cukup Direkomendasikan", tanpa peringatan | 200 | Perlu konfirmasi |
+| EC-23 | Jakarta, cek skor | Skor lebih rendah atau peringatan | Angka lama (skor 52,01, label "Cukup Direkomendasikan") dari sebelum pembaruan skor dan sudah usang. Belum diukur ulang dengan spesifikasi final | 200 | Perlu konfirmasi |
 | EC-24 | top_n: 3 | Rute 3 titik | Rute 3 titik, recommendations tetap 40 | 200 | Pass (recommendations perlu konfirmasi) |
 | EC-25 | max_budget: 20000 | Harga <= 20.000 | 18 kandidat, harga tertinggi 20.000 | 200 | Pass |
 
@@ -35,3 +35,4 @@
 - Rentang valid `top_n` adalah 1 sampai 10.
 - Filter budget bersifat inklusif (<=).
 - Filter kategori tidak peka huruf besar/kecil; Wisata (20) + Kuliner (20) = 40.
+- Ringkasan: 21 dari 25 kasus lulus. Empat sisanya (EC-08, EC-09, EC-15, EC-23) menunggu keputusan perbaikan.
